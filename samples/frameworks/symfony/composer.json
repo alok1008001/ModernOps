@@ -1,0 +1,6 @@
+{
+    "name": "modernops/sample-symfony",
+    "require": {
+        "symfony/framework-bundle": "^7.0"
+    }
+}

@@ -6,15 +6,16 @@ namespace ModernOps\Analyzer\Report;
 
 final class ReportBuilder
 {
-    private const ENGINE_VERSION = '0.1.0';
+    private const ENGINE_VERSION = '0.2.0';
 
-    private const SCHEMA_VERSION = '1.0';
+    private const SCHEMA_VERSION = '1.1';
 
     public function build(
         array $files,
         array $errors,
         array $skipped,
-        float $startedAt
+        float $startedAt,
+        array $framework = []
     ): array {
         $summary = [
             'discovered_files' =>
@@ -87,11 +88,15 @@ final class ReportBuilder
 
         $summary['namespaces'] = count($namespaces);
 
+        $frameworkWarnings = $framework['warnings'] ?? [];
+
         $status = match (true) {
             count($files) === 0 => 'no_files_analyzed',
 
             count($errors) > 0 ||
-            count($skipped) > 0 => 'completed_with_warnings',
+            count($skipped) > 0 ||
+            count($frameworkWarnings) > 0 =>
+                'completed_with_warnings',
 
             default => 'completed',
         };
@@ -117,6 +122,8 @@ final class ReportBuilder
                     2
                 ),
             ],
+
+            'framework' => $framework,
 
             'summary' => $summary,
 
