@@ -6,9 +6,9 @@ namespace ModernOps\Analyzer\Report;
 
 final class ReportBuilder
 {
-    private const ENGINE_VERSION = '0.4.0';
+    private const ENGINE_VERSION = '0.5.0';
 
-    private const SCHEMA_VERSION = '1.3';
+    private const SCHEMA_VERSION = '1.4';
 
     public function build(
         array $files,
@@ -17,8 +17,11 @@ final class ReportBuilder
         float $startedAt,
         array $framework = [],
         array $architecture = [],
-        array $database = []
+        array $database = [],
+        array $api = []
     ): array {
+        $namespaces = [];
+
         $summary = [
             'discovered_files' =>
                 count($files)
@@ -44,73 +47,65 @@ final class ReportBuilder
             'methods' => 0,
 
             'functions' => 0,
-        ];
 
-        $namespaces = [];
-
-        $categories = [
-            'classes',
-            'interfaces',
-            'traits',
-            'enums',
+            'namespaces' => 0,
         ];
 
         foreach ($files as $file) {
-            $symbols = $file['symbols'];
-
             $summary['total_source_bytes'] +=
-                $file['size_bytes'];
+                $file['size_bytes'] ?? 0;
 
-            foreach (
-                $symbols['namespaces']
-                as $namespace
-            ) {
-                $namespaces[] = $namespace;
+            $symbols = $file['symbols'] ?? [];
+
+            foreach ([
+                'classes',
+                'interfaces',
+                'traits',
+                'enums',
+                'functions',
+            ] as $type) {
+                $summary[$type] +=
+                    count($symbols[$type] ?? []);
             }
 
-            foreach ($categories as $category) {
-                $summary[$category] += count(
-                    $symbols[$category]
-                );
-
-                foreach (
-                    $symbols[$category]
-                    as $symbol
-                ) {
-                    $summary['methods'] += count(
-                        $symbol['methods']
-                    );
+            foreach ([
+                'classes',
+                'interfaces',
+                'traits',
+                'enums',
+            ] as $type) {
+                foreach ($symbols[$type] ?? [] as $symbol) {
+                    $summary['methods'] +=
+                        count($symbol['methods'] ?? []);
                 }
             }
 
-            $summary['functions'] += count(
-                $symbols['functions']
-            );
+            foreach ($symbols['namespaces'] ?? [] as $namespace) {
+                if (is_string($namespace)) {
+                    $namespaces[] = $namespace;
+                }
+            }
         }
 
         $namespaces = array_values(
             array_unique($namespaces)
         );
 
-        sort($namespaces);
+        sort($namespaces, SORT_STRING);
 
-        $summary['namespaces'] =
-            count($namespaces);
+        $summary['namespaces'] = count($namespaces);
 
-        $frameworkWarnings =
-            $framework['warnings'] ?? [];
+        $status = 'completed';
 
-        $status = match (true) {
-            count($files) === 0 =>
-                'no_files_analyzed',
-
-            count($errors) > 0 ||
-            count($skipped) > 0 ||
-            count($frameworkWarnings) > 0 =>
-                'completed_with_warnings',
-
-            default => 'completed',
-        };
+        if ($files === []) {
+            $status = 'no_files_analyzed';
+        } elseif (
+            $errors !== [] ||
+            $skipped !== [] ||
+            ($framework['warnings'] ?? []) !== []
+        ) {
+            $status = 'completed_with_warnings';
+        }
 
         return [
             'engine' => [
@@ -118,8 +113,7 @@ final class ReportBuilder
 
                 'version' => self::ENGINE_VERSION,
 
-                'schema_version' =>
-                    self::SCHEMA_VERSION,
+                'schema_version' => self::SCHEMA_VERSION,
             ],
 
             'analysis' => [
@@ -132,10 +126,11 @@ final class ReportBuilder
                 'generated_at' => gmdate('c'),
 
                 'duration_ms' => round(
-                    (microtime(true) - $startedAt)
-                    * 1000,
+                    (microtime(true) - $startedAt) * 1000,
                     2
                 ),
+
+                'runtime_verified' => false,
             ],
 
             'framework' => $framework,
@@ -145,6 +140,8 @@ final class ReportBuilder
             'architecture' => $architecture,
 
             'database' => $database,
+
+            'api' => $api,
 
             'namespaces' => $namespaces,
 

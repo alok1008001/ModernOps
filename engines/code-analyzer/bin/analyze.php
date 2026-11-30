@@ -11,6 +11,7 @@ use ModernOps\Analyzer\Report\ReportBuilder;
 use ModernOps\Analyzer\Framework\FrameworkDetector;
 use ModernOps\Analyzer\Architecture\ArchitectureAnalyzer;
 use ModernOps\Analyzer\Database\DatabaseIntelligenceEngine;
+use ModernOps\Analyzer\Routes\ApiIntelligenceAnalyzer;
 
 if (PHP_SAPI !== 'cli') {
     exit(1);
@@ -19,9 +20,10 @@ if (PHP_SAPI !== 'cli') {
 if ($argc !== 2) {
     fwrite(
         STDERR,
-        "ModernOps PHP Analyzer" . PHP_EOL .
-        "Usage: php bin/analyze.php <project-directory>" .
-        PHP_EOL
+        "ModernOps PHP Analyzer v0.5.0"
+        . PHP_EOL
+        . "Usage: php bin/analyze.php <project-directory>"
+        . PHP_EOL
     );
 
     exit(1);
@@ -40,8 +42,7 @@ try {
 
     $reportBuilder = new ReportBuilder();
 
-    $frameworkDetector =
-        new FrameworkDetector();
+    $frameworkDetector = new FrameworkDetector();
 
     $architectureAnalyzer =
         new ArchitectureAnalyzer();
@@ -49,12 +50,15 @@ try {
     $databaseEngine =
         new DatabaseIntelligenceEngine();
 
-    // Phase 1: Framework detection.
+    $apiEngine =
+        new ApiIntelligenceAnalyzer();
+
+    // Detect the application framework.
     $framework = $frameworkDetector->detect(
         $projectDirectory
     );
 
-    // Phase 2: Source file discovery.
+    // Discover PHP source files.
     $scanResult = $scanner->scan(
         $projectDirectory
     );
@@ -65,36 +69,52 @@ try {
 
     $databaseResults = [];
 
-    // Phase 3: AST-based source analysis.
+    $apiResults = [];
+
     foreach ($scanResult['files'] as $file) {
         try {
+            $relativePath =
+                $file['relative_path'];
+
+            // Parse PHP without executing it.
             $ast = $parser->parse(
                 $file['absolute_path']
             );
 
-            // Symbol intelligence.
+            // Extract classes, methods and functions.
             $symbols = $symbolAnalyzer->analyze(
                 $ast,
-                $file['relative_path']
+                $relativePath
             );
 
-            // Database intelligence.
+            // Analyze database usage.
             $databaseResult =
                 $databaseEngine->analyze(
                     $ast,
-                    $file['relative_path']
+                    $relativePath
                 );
 
-            // Store only successfully analyzed files.
-            $files[] = [
-                'file' => $file['relative_path'],
+            // Analyze routes and API contracts.
+            $apiResult =
+                $apiEngine->analyzeFile(
+                    $ast,
+                    $relativePath
+                );
 
-                'size_bytes' => $file['size_bytes'],
+            // Store results only after all per-file
+            // analysis stages complete successfully.
+            $files[] = [
+                'file' => $relativePath,
+
+                'size_bytes' =>
+                    $file['size_bytes'],
 
                 'symbols' => $symbols,
             ];
 
             $databaseResults[] = $databaseResult;
+
+            $apiResults[] = $apiResult;
 
         } catch (\PhpParser\Error $exception) {
             $errors[] = [
@@ -122,23 +142,33 @@ try {
             unset(
                 $ast,
                 $symbols,
-                $databaseResult
+                $databaseResult,
+                $apiResult
             );
         }
     }
 
-    // Phase 4: Architecture intelligence.
+    // Build application architecture inventory.
     $architecture =
         $architectureAnalyzer->analyze($files);
 
-    // Phase 5: Aggregate database intelligence.
-    $database = $databaseEngine->aggregate(
-        $databaseResults
-    );
+    // Aggregate database intelligence.
+    $database =
+        $databaseEngine->aggregate(
+            $databaseResults
+        );
 
     unset($databaseResults);
 
-    // Phase 6: Unified report generation.
+    // Resolve routes against the complete class index.
+    $api = $apiEngine->buildReport(
+        $apiResults,
+        $files
+    );
+
+    unset($apiResults);
+
+    // Generate the complete application report.
     $report = $reportBuilder->build(
         $files,
         $errors,
@@ -146,7 +176,8 @@ try {
         $startedAt,
         $framework,
         $architecture,
-        $database
+        $database,
+        $api
     );
 
     echo json_encode(
@@ -172,9 +203,9 @@ try {
 } catch (Throwable $exception) {
     fwrite(
         STDERR,
-        "ModernOps analysis failed. " .
-        "Check the project directory and configuration." .
-        PHP_EOL
+        "ModernOps analysis failed. "
+        . "Check the project directory and configuration."
+        . PHP_EOL
     );
 
     exit(1);
