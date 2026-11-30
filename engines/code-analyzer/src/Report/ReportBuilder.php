@@ -6,16 +6,17 @@ namespace ModernOps\Analyzer\Report;
 
 final class ReportBuilder
 {
-    private const ENGINE_VERSION = '0.2.0';
+    private const ENGINE_VERSION = '0.3.0';
 
-    private const SCHEMA_VERSION = '1.1';
+    private const SCHEMA_VERSION = '1.2';
 
     public function build(
         array $files,
         array $errors,
         array $skipped,
         float $startedAt,
-        array $framework = []
+        array $framework = [],
+        array $architecture = []
     ): array {
         $summary = [
             'discovered_files' =>
@@ -24,23 +25,14 @@ final class ReportBuilder
                 + count($skipped),
 
             'analyzed_files' => count($files),
-
             'failed_files' => count($errors),
-
             'skipped_files' => count($skipped),
-
             'total_source_bytes' => 0,
-
             'classes' => 0,
-
             'interfaces' => 0,
-
             'traits' => 0,
-
             'enums' => 0,
-
             'methods' => 0,
-
             'functions' => 0,
         ];
 
@@ -110,11 +102,8 @@ final class ReportBuilder
 
             'analysis' => [
                 'type' => 'static_analysis',
-
                 'language' => 'PHP',
-
                 'status' => $status,
-
                 'generated_at' => gmdate('c'),
 
                 'duration_ms' => round(
@@ -126,6 +115,8 @@ final class ReportBuilder
             'framework' => $framework,
 
             'summary' => $summary,
+
+            'architecture' => $architecture,
 
             'namespaces' => $namespaces,
 

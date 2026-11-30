@@ -9,6 +9,7 @@ use ModernOps\Analyzer\Parser\PhpAstParser;
 use ModernOps\Analyzer\Analyzer\SymbolAnalyzer;
 use ModernOps\Analyzer\Report\ReportBuilder;
 use ModernOps\Analyzer\Framework\FrameworkDetector;
+use ModernOps\Analyzer\Architecture\ArchitectureAnalyzer;
 
 if (PHP_SAPI !== 'cli') {
     exit(1);
@@ -40,12 +41,14 @@ try {
 
     $frameworkDetector = new FrameworkDetector();
 
-    // Detect the application framework.
+    $architectureAnalyzer = new ArchitectureAnalyzer();
+
+    // Phase 1: Framework discovery.
     $framework = $frameworkDetector->detect(
         $projectDirectory
     );
 
-    // Discover source files.
+    // Phase 2: Source file discovery.
     $scanResult = $scanner->scan(
         $projectDirectory
     );
@@ -54,7 +57,7 @@ try {
 
     $errors = [];
 
-    // Analyze each discovered PHP file.
+    // Phase 3: AST and symbol analysis.
     foreach ($scanResult['files'] as $file) {
         try {
             $ast = $parser->parse(
@@ -100,13 +103,19 @@ try {
         }
     }
 
-    // Build the unified intelligence report.
+    // Phase 4: Architecture intelligence.
+    $architecture = $architectureAnalyzer->analyze(
+        $files
+    );
+
+    // Phase 5: Unified report generation.
     $report = $reportBuilder->build(
         $files,
         $errors,
         $scanResult['skipped'],
         $startedAt,
-        $framework
+        $framework,
+        $architecture
     );
 
     echo json_encode(
