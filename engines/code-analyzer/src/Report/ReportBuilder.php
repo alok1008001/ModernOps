@@ -6,9 +6,9 @@ namespace ModernOps\Analyzer\Report;
 
 final class ReportBuilder
 {
-    private const ENGINE_VERSION = '0.3.0';
+    private const ENGINE_VERSION = '0.4.0';
 
-    private const SCHEMA_VERSION = '1.2';
+    private const SCHEMA_VERSION = '1.3';
 
     public function build(
         array $files,
@@ -16,7 +16,8 @@ final class ReportBuilder
         array $skipped,
         float $startedAt,
         array $framework = [],
-        array $architecture = []
+        array $architecture = [],
+        array $database = []
     ): array {
         $summary = [
             'discovered_files' =>
@@ -25,14 +26,23 @@ final class ReportBuilder
                 + count($skipped),
 
             'analyzed_files' => count($files),
+
             'failed_files' => count($errors),
+
             'skipped_files' => count($skipped),
+
             'total_source_bytes' => 0,
+
             'classes' => 0,
+
             'interfaces' => 0,
+
             'traits' => 0,
+
             'enums' => 0,
+
             'methods' => 0,
+
             'functions' => 0,
         ];
 
@@ -51,7 +61,10 @@ final class ReportBuilder
             $summary['total_source_bytes'] +=
                 $file['size_bytes'];
 
-            foreach ($symbols['namespaces'] as $namespace) {
+            foreach (
+                $symbols['namespaces']
+                as $namespace
+            ) {
                 $namespaces[] = $namespace;
             }
 
@@ -60,7 +73,10 @@ final class ReportBuilder
                     $symbols[$category]
                 );
 
-                foreach ($symbols[$category] as $symbol) {
+                foreach (
+                    $symbols[$category]
+                    as $symbol
+                ) {
                     $summary['methods'] += count(
                         $symbol['methods']
                     );
@@ -78,12 +94,15 @@ final class ReportBuilder
 
         sort($namespaces);
 
-        $summary['namespaces'] = count($namespaces);
+        $summary['namespaces'] =
+            count($namespaces);
 
-        $frameworkWarnings = $framework['warnings'] ?? [];
+        $frameworkWarnings =
+            $framework['warnings'] ?? [];
 
         $status = match (true) {
-            count($files) === 0 => 'no_files_analyzed',
+            count($files) === 0 =>
+                'no_files_analyzed',
 
             count($errors) > 0 ||
             count($skipped) > 0 ||
@@ -96,18 +115,25 @@ final class ReportBuilder
         return [
             'engine' => [
                 'name' => 'ModernOps PHP Analyzer',
+
                 'version' => self::ENGINE_VERSION,
-                'schema_version' => self::SCHEMA_VERSION,
+
+                'schema_version' =>
+                    self::SCHEMA_VERSION,
             ],
 
             'analysis' => [
                 'type' => 'static_analysis',
+
                 'language' => 'PHP',
+
                 'status' => $status,
+
                 'generated_at' => gmdate('c'),
 
                 'duration_ms' => round(
-                    (microtime(true) - $startedAt) * 1000,
+                    (microtime(true) - $startedAt)
+                    * 1000,
                     2
                 ),
             ],
@@ -117,6 +143,8 @@ final class ReportBuilder
             'summary' => $summary,
 
             'architecture' => $architecture,
+
+            'database' => $database,
 
             'namespaces' => $namespaces,
 

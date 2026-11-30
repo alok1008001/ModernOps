@@ -10,6 +10,7 @@ use ModernOps\Analyzer\Analyzer\SymbolAnalyzer;
 use ModernOps\Analyzer\Report\ReportBuilder;
 use ModernOps\Analyzer\Framework\FrameworkDetector;
 use ModernOps\Analyzer\Architecture\ArchitectureAnalyzer;
+use ModernOps\Analyzer\Database\DatabaseIntelligenceEngine;
 
 if (PHP_SAPI !== 'cli') {
     exit(1);
@@ -39,11 +40,16 @@ try {
 
     $reportBuilder = new ReportBuilder();
 
-    $frameworkDetector = new FrameworkDetector();
+    $frameworkDetector =
+        new FrameworkDetector();
 
-    $architectureAnalyzer = new ArchitectureAnalyzer();
+    $architectureAnalyzer =
+        new ArchitectureAnalyzer();
 
-    // Phase 1: Framework discovery.
+    $databaseEngine =
+        new DatabaseIntelligenceEngine();
+
+    // Phase 1: Framework detection.
     $framework = $frameworkDetector->detect(
         $projectDirectory
     );
@@ -57,18 +63,29 @@ try {
 
     $errors = [];
 
-    // Phase 3: AST and symbol analysis.
+    $databaseResults = [];
+
+    // Phase 3: AST-based source analysis.
     foreach ($scanResult['files'] as $file) {
         try {
             $ast = $parser->parse(
                 $file['absolute_path']
             );
 
+            // Symbol intelligence.
             $symbols = $symbolAnalyzer->analyze(
                 $ast,
                 $file['relative_path']
             );
 
+            // Database intelligence.
+            $databaseResult =
+                $databaseEngine->analyze(
+                    $ast,
+                    $file['relative_path']
+                );
+
+            // Store only successfully analyzed files.
             $files[] = [
                 'file' => $file['relative_path'],
 
@@ -77,7 +94,7 @@ try {
                 'symbols' => $symbols,
             ];
 
-            unset($ast);
+            $databaseResults[] = $databaseResult;
 
         } catch (\PhpParser\Error $exception) {
             $errors[] = [
@@ -100,22 +117,36 @@ try {
                 'message' =>
                     'Unable to analyze source file.',
             ];
+
+        } finally {
+            unset(
+                $ast,
+                $symbols,
+                $databaseResult
+            );
         }
     }
 
     // Phase 4: Architecture intelligence.
-    $architecture = $architectureAnalyzer->analyze(
-        $files
+    $architecture =
+        $architectureAnalyzer->analyze($files);
+
+    // Phase 5: Aggregate database intelligence.
+    $database = $databaseEngine->aggregate(
+        $databaseResults
     );
 
-    // Phase 5: Unified report generation.
+    unset($databaseResults);
+
+    // Phase 6: Unified report generation.
     $report = $reportBuilder->build(
         $files,
         $errors,
         $scanResult['skipped'],
         $startedAt,
         $framework,
-        $architecture
+        $architecture,
+        $database
     );
 
     echo json_encode(
